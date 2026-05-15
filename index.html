@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Peta Banjir Rob Ternate - App</title>
+    
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --primary-bg: #ffffff;
+            --header-bg: #2c3e50;
+            --accent-color: #3498db;
+            --text-main: #333;
+            --high-risk: #e74c3c;
+            --mid-risk: #f1c40f;
+            --low-risk: #2ecc71;
+        }
+
+        * { box-sizing: border-box; }
+        body { 
+            margin: 0; 
+            padding: 0; 
+            font-family: 'Inter', sans-serif; 
+            overflow: hidden;
+            background-color: #f4f7f6;
+        }
+
+        #map { 
+            height: 100vh; 
+            width: 100%; 
+            z-index: 1;
+        }
+
+        /* Mobile App Header */
+        .app-header {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            background: var(--header-bg);
+            color: white;
+            padding: 15px 20px;
+            z-index: 1000;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.3);
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .app-header h1 {
+            margin: 0;
+            font-size: 18px;
+            font-weight: 700;
+            text-align: center;
+        }
+
+        /* Search Bar Container */
+        .search-container {
+            position: relative;
+            width: 100%;
+        }
+
+        #search-input {
+            width: 100%;
+            padding: 12px 15px;
+            border-radius: 25px;
+            border: none;
+            outline: none;
+            font-size: 14px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+
+        .search-results {
+            position: absolute;
+            top: 100%;
+            left: 0;
+            right: 0;
+            background: white;
+            border-radius: 0 0 15px 15px;
+            max-height: 200px;
+            overflow-y: auto;
+            display: none;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+            color: var(--text-main);
+        }
+
+        .search-item {
+            padding: 12px 15px;
+            border-bottom: 1px solid #eee;
+            cursor: pointer;
+        }
+
+        .search-item:last-child { border-bottom: none; }
+        .search-item:hover { background-color: #f8f9fa; }
+
+        /* Legend Mobile Floating */
+        .mobile-legend {
+            position: absolute;
+            bottom: 25px;
+            right: 15px;
+            z-index: 1000;
+            background: rgba(255, 255, 255, 0.95);
+            padding: 12px;
+            border-radius: 12px;
+            font-size: 11px;
+            box-shadow: 0 2px 15px rgba(0,0,0,0.2);
+            border: 1px solid #ddd;
+        }
+
+        .legend-row {
+            display: flex;
+            align-items: center;
+            margin-bottom: 6px;
+            font-weight: 600;
+        }
+
+        .dot {
+            height: 12px;
+            width: 12px;
+            border-radius: 50%;
+            display: inline-block;
+            margin-right: 8px;
+        }
+
+        /* Popup Custom Styling */
+        .leaflet-popup-content-wrapper {
+            border-radius: 12px;
+            padding: 5px;
+        }
+
+        .popup-title {
+            font-weight: 700;
+            font-size: 15px;
+            margin-bottom: 5px;
+            display: block;
+        }
+
+        .popup-desc {
+            font-size: 13px;
+            line-height: 1.4;
+            color: #555;
+        }
+
+        /* Responsive adjustments */
+        @media (min-width: 768px) {
+            .app-header {
+                width: 350px;
+                left: 20px;
+                top: 20px;
+                border-radius: 15px;
+            }
+            .mobile-legend {
+                bottom: 30px;
+                right: 30px;
+                font-size: 13px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <header class="app-header">
+        <h1>Banjir Rob Ternate</h1>
+        <div class="search-container">
+            <input type="text" id="search-input" placeholder="Cari Kelurahan (contoh: Santiong)..." autocomplete="off">
+            <div id="results" class="search-results"></div>
+        </div>
+    </header>
+
+    <div class="mobile-legend">
+        <div class="legend-row"><span class="dot" style="background: var(--high-risk)"></span> Risiko Tinggi</div>
+        <div class="legend-row"><span class="dot" style="background: var(--mid-risk)"></span> Risiko Sedang</div>
+        <div class="legend-row"><span class="dot" style="background: var(--low-risk)"></span> Risiko Rendah</div>
+    </div>
+
+    <div id="map"></div>
+
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    
+    <script>
+        // Data Kelurahan (Update: Santiong & Bastiong Kuning/Sedang)
+        const locations = [
+            { name: "Kel. Sanghaji", lat: 0.8100, lng: 127.3867, risk: "Tinggi", color: "#e74c3c", desc: "Area paling rentan. Kejadian parah 2019 dengan elevasi sangat rendah (<2m)." },
+            { name: "Kel. Salero", lat: 0.8025, lng: 127.3845, risk: "Tinggi", color: "#e74c3c", desc: "Titik langganan banjir rob. Air sering masuk ke halaman istana dan permukiman warga." },
+            { name: "Kel. Dufa-Dufa", lat: 0.8153, lng: 127.3891, risk: "Tinggi", color: "#e74c3c", desc: "Kawasan strategis dekat bandara. Dampak kenaikan muka laut sangat signifikan di sini." },
+            { name: "Kel. Bastiong Talangame", lat: 0.7700, lng: 127.3731, risk: "Sedang", color: "#f1c40f", desc: "Area pelabuhan. Berdasarkan analisis terbaru, masuk kategori risiko sedang dengan pengawasan ketat." },
+            { name: "Kel. Santiong", lat: 0.7917, lng: 127.3837, risk: "Sedang", color: "#f1c40f", desc: "Area pusat kota (Swering). Risiko sedang, limpasan air sering menggenangi bahu jalan." },
+            { name: "Kel. Gambesi", lat: 0.7590, lng: 127.3349, risk: "Rendah", color: "#2ecc71", desc: "Kawasan pendidikan. Risiko rendah namun perlu waspada terhadap perubahan garis pantai." },
+            { name: "Kel. Sasa", lat: 0.7565, lng: 127.3246, risk: "Rendah", color: "#2ecc71", desc: "Potensi terdampak jangka panjang. Elevasi masih cukup aman untuk saat ini." },
+            { name: "Kel. Kastela", lat: 0.7619, lng: 127.3116, risk: "Rendah", color: "#2ecc71", desc: "Kawasan wisata sejarah. Risiko rendah, namun rentan terhadap gelombang pasang musim barat." }
+        ];
+
+        // Init Map
+        const map = L.map('map', {
+            zoomControl: false // Sembunyikan default zoom agar lebih seperti app
+        }).setView([0.785, 127.35], 13);
+
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&copy; Kelompok 18 SIG'
+        }).addTo(map);
+
+        // Tambah Zoom Control ke posisi yang lebih nyaman untuk HP
+        L.control.zoom({ position: 'bottomleft' }).addTo(map);
+
+        const markers = {};
+
+        // Render Markers
+        locations.forEach(loc => {
+            const marker = L.circleMarker([loc.lat, loc.lng], {
+                radius: 12,
+                fillColor: loc.color,
+                color: "#fff",
+                weight: 2,
+                opacity: 1,
+                fillOpacity: 0.8
+            }).addTo(map);
+
+            marker.bindPopup(`
+                <span class="popup-title">${loc.name}</span>
+                <span style="color: ${loc.color}; font-weight: bold;">Risiko ${loc.risk}</span><br>
+                <p class="popup-desc">${loc.desc}</p>
+            `);
+
+            markers[loc.name.toLowerCase()] = marker;
+        });
+
+        // Search Logic
+        const searchInput = document.getElementById('search-input');
+        const resultsDiv = document.getElementById('results');
+
+        searchInput.addEventListener('input', (e) => {
+            const val = e.target.value.toLowerCase();
+            resultsDiv.innerHTML = '';
+            
+            if (val.length < 1) {
+                resultsDiv.style.display = 'none';
+                return;
+            }
+
+            const filtered = locations.filter(l => l.name.toLowerCase().includes(val));
+
+            if (filtered.length > 0) {
+                resultsDiv.style.display = 'block';
+                filtered.forEach(loc => {
+                    const item = document.createElement('div');
+                    item.className = 'search-item';
+                    item.innerText = loc.name;
+                    item.onclick = () => {
+                        map.flyTo([loc.lat, loc.lng], 15);
+                        markers[loc.name.toLowerCase()].openPopup();
+                        resultsDiv.style.display = 'none';
+                        searchInput.value = loc.name;
+                    };
+                    resultsDiv.appendChild(item);
+                });
+            } else {
+                resultsDiv.style.display = 'none';
+            }
+        });
+
+        // Tutup hasil pencarian jika klik di luar
+        document.addEventListener('click', (e) => {
+            if (!searchInput.contains(e.target)) {
+                resultsDiv.style.display = 'none';
+            }
+        });
+
+    </script>
+</body>
+</html>
